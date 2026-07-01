@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 
-import users from '../models/users';
+import { findUserByUsername, createUser } from '../models/users';
 import { JWT_SECRET, JWT_EXPIRES_IN } from '../config/jwt';
 
 /*
@@ -49,7 +49,7 @@ const register = async (req, res) => {
   }
 
   // Stop two people from taking the same username.
-  const existing = users.find((u) => u.username === username.trim());
+  const existing = await findUserByUsername(username.trim());
   if (existing) {
     return res.status(409).json({
       message: 'username is already taken',
@@ -60,13 +60,8 @@ const register = async (req, res) => {
   // scrambling does — higher is safer but slower.
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const user = {
-    id: users.length + 1,
-    username: username.trim(),
-    password: hashedPassword,
-  };
-
-  users.push(user);
+  // Save the user in the database. The database gives back the new id.
+  const user = await createUser(username.trim(), hashedPassword);
 
   // Give the new user a token right away so they don't have to log in again.
   const token = createToken(user);
@@ -88,7 +83,7 @@ const login = async (req, res) => {
   }
 
   // Find the user by username.
-  const user = users.find((u) => u.username === username.trim());
+  const user = await findUserByUsername(username.trim());
 
   // Check the password against the saved hash.
   // We use the same "wrong details" message for a missing user and a wrong
